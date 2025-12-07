@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Watch Together</title>
+</head>
+<body>
+<h1>Sync Test</h1>
+
+<div id="player"></div>
+
+<script>
+    const API_URL = "https://SEU_USUARIO.pythonanywhere.com/state";
+
+    let player;
+    let isHost = true;
+
+    let tag = document.createElement("script");
+    tag.src = "https://www.youtube.com/iframe_api";
+    document.body.appendChild(tag);
+
+    function onYouTubeIframeAPIReady() {
+        player = new YT.Player("player", {
+            height: "360",
+            width: "640",
+            videoId: "dQw4w9WgXcQ",
+            events: { onReady }
+        });
+    }
+
+    function onReady() {
+        syncFromServer();
+        setInterval(syncFromServer, 2000);
+        setInterval(sendStateIfHost, 2000);
+    }
+
+    function sendStateIfHost() {
+        if (!isHost || !player) return;
+
+        fetch(API_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                time: player.getCurrentTime(),
+                paused: player.getPlayerState() !== YT.PlayerState.PLAYING
+            })
+        });
+    }
+
+    function syncFromServer() {
+        if (!player) return;
+
+        fetch(API_URL)
+            .then(r => r.json())
+            .then(data => {
+                let serverTime = data.time;
+
+                if (Math.abs(player.getCurrentTime() - serverTime) > 1) {
+                    player.seekTo(serverTime, true);
+                }
+
+                if (data.paused && player.getPlayerState() === YT.PlayerState.PLAYING) {
+                    player.pauseVideo();
+                } else if (!data.paused && player.getPlayerState() !== YT.PlayerState.PLAYING) {
+                    player.playVideo();
+                }
+            });
+    }
+</script>
+
+</body>
+</html>
